@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Department Budget Template"
+version = "1.0.0"
+id = "artifacts/budget-template"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 19718
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/budget-template run dev"
+
+[services.env]
+PORT = "19718"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/budget-template", "run", "build"]
+publicDir = "artifacts/budget-template/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"

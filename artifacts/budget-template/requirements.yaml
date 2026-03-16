@@ -1,0 +1,16 @@
+packages:
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility function to efficiently merge Tailwind CSS classes"
+  "lucide-react": "Beautiful, consistent icons"
+  "date-fns": "Modern JavaScript date utility library"
+  "@hookform/resolvers": "Zod validation resolver for React Hook Form"
+  "react-hook-form": "Performant, flexible and extensible forms with easy-to-use validation"
+
+images:
+  - path: "artifacts/budget-template/public/images/header-pattern.png"
+    description: "Subtle geometric abstract mesh pattern in deep indigo and slate, minimal opacity, perfect for an enterprise header background"
+    aspect_ratio: "16:9"
+
+notes:
+  - Using generated TanStack Query hooks from @workspace/api-client-react
+  - Defaulting to standard HTML elements for complex accessible inputs (like native Select) to ensure stability, while styling them to match the shadcn-like UI

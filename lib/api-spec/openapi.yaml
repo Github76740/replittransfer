@@ -1,15 +1,20 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Department Budget Template API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: departments
+    description: Department operations
+  - name: categories
+    description: Expense category operations
+  - name: budget
+    description: Budget entry operations
 paths:
   /healthz:
     get:
@@ -24,6 +29,146 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /departments:
+    get:
+      operationId: getDepartments
+      tags: [departments]
+      summary: Get all departments
+      responses:
+        "200":
+          description: List of departments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Department"
+    post:
+      operationId: createDepartment
+      tags: [departments]
+      summary: Create a department
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDepartmentRequest"
+      responses:
+        "201":
+          description: Created department
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+
+  /departments/{id}:
+    delete:
+      operationId: deleteDepartment
+      tags: [departments]
+      summary: Delete a department
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /categories:
+    get:
+      operationId: getCategories
+      tags: [categories]
+      summary: Get all expense categories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+    post:
+      operationId: createCategory
+      tags: [categories]
+      summary: Create an expense category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryRequest"
+      responses:
+        "201":
+          description: Created category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+
+  /categories/{id}:
+    delete:
+      operationId: deleteCategory
+      tags: [categories]
+      summary: Delete a category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /budget-entries:
+    get:
+      operationId: getBudgetEntries
+      tags: [budget]
+      summary: Get budget entries for a department and year
+      parameters:
+        - name: departmentId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: year
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Budget entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BudgetEntry"
+
+  /budget-entries/upsert:
+    post:
+      operationId: upsertBudgetEntry
+      tags: [budget]
+      summary: Create or update a budget entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertBudgetEntryRequest"
+      responses:
+        "200":
+          description: Upserted budget entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetEntry"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +179,95 @@ components:
       required:
         - status
 
+    Department:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        headName:
+          type: string
+      required:
+        - id
+        - name
+        - headName
+
+    CreateDepartmentRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        headName:
+          type: string
+      required:
+        - name
+        - headName
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        sortOrder:
+          type: integer
+      required:
+        - id
+        - name
+        - sortOrder
+
+    CreateCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        sortOrder:
+          type: integer
+      required:
+        - name
+        - sortOrder
+
+    BudgetEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        departmentId:
+          type: integer
+        categoryId:
+          type: integer
+        year:
+          type: integer
+        month:
+          type: integer
+        amount:
+          type: number
+      required:
+        - id
+        - departmentId
+        - categoryId
+        - year
+        - month
+        - amount
+
+    UpsertBudgetEntryRequest:
+      type: object
+      properties:
+        departmentId:
+          type: integer
+        categoryId:
+          type: integer
+        year:
+          type: integer
+        month:
+          type: integer
+        amount:
+          type: number
+      required:
+        - departmentId
+        - categoryId
+        - year
+        - month
+        - amount
