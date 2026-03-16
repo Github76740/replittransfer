@@ -10,12 +10,23 @@ interface BudgetGridProps {
   year: number;
 }
 
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+// Financial year order: April (4) → March (3)
+const MONTHS: { label: string; value: number }[] = [
+  { label: "Apr", value: 4 },
+  { label: "May", value: 5 },
+  { label: "Jun", value: 6 },
+  { label: "Jul", value: 7 },
+  { label: "Aug", value: 8 },
+  { label: "Sep", value: 9 },
+  { label: "Oct", value: 10 },
+  { label: "Nov", value: 11 },
+  { label: "Dec", value: 12 },
+  { label: "Jan", value: 1 },
+  { label: "Feb", value: 2 },
+  { label: "Mar", value: 3 },
 ];
 
-const MONTH_OPTIONS = MONTHS.map((m, i) => ({ label: m, value: i + 1 }));
+const MONTH_OPTIONS = MONTHS;
 
 interface RowDistributeState {
   totalAmount: string;
@@ -23,26 +34,14 @@ interface RowDistributeState {
   endMonth: number;
 }
 
-function MonthSelect({
-  value,
-  onChange,
-  min,
-  max,
-}: {
-  value: number;
-  onChange: (v: number) => void;
-  min?: number;
-  max?: number;
-}) {
+function MonthSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
     <select
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
       className="w-full bg-transparent text-xs font-mono text-foreground border border-border/60 rounded-md px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-primary/50 cursor-pointer"
     >
-      {MONTH_OPTIONS.filter(
-        (o) => (min == null || o.value >= min) && (max == null || o.value <= max)
-      ).map((o) => (
+      {MONTH_OPTIONS.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
         </option>
@@ -62,8 +61,9 @@ export function BudgetGrid({ departmentId, year }: BudgetGridProps) {
   const [distributeState, setDistributeState] = useState<Record<number, RowDistributeState>>({});
   const totalInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
+  // Default: full financial year Apr (4) → Mar (3)
   const getRowState = (categoryId: number): RowDistributeState =>
-    distributeState[categoryId] ?? { totalAmount: "", startMonth: 1, endMonth: 12 };
+    distributeState[categoryId] ?? { totalAmount: "", startMonth: 4, endMonth: 3 };
 
   const updateRowState = (categoryId: number, patch: Partial<RowDistributeState>) => {
     setDistributeState((prev) => ({
@@ -127,17 +127,23 @@ export function BudgetGrid({ departmentId, year }: BudgetGridProps) {
     const total = parseFloat(totalAmount);
     if (isNaN(total) || total <= 0) return;
 
-    const from = Math.min(startMonth, endMonth);
-    const to = Math.max(startMonth, endMonth);
-    const numMonths = to - from + 1;
+    // Build ordered list of months in FY order (handles Apr→Mar wrap-around)
+    const fyOrder = MONTHS.map((m) => m.value);
+    const startIdx = fyOrder.indexOf(startMonth);
+    const endIdx = fyOrder.indexOf(endMonth);
+    const monthsInRange: number[] =
+      startIdx <= endIdx
+        ? fyOrder.slice(startIdx, endIdx + 1)
+        : [...fyOrder.slice(startIdx), ...fyOrder.slice(0, endIdx + 1)];
+
+    const numMonths = monthsInRange.length;
     const perMonth = Math.round((total / numMonths) * 100) / 100;
-    // Distribute remainder to last month to avoid rounding issues
     const remainder = Math.round((total - perMonth * numMonths) * 100) / 100;
 
-    for (let m = from; m <= to; m++) {
-      const amount = m === to ? perMonth + remainder : perMonth;
+    monthsInRange.forEach((m, i) => {
+      const amount = i === numMonths - 1 ? perMonth + remainder : perMonth;
       upsertEntry({ departmentId, categoryId, year, month: m, amount });
-    }
+    });
 
     updateRowState(categoryId, { totalAmount: "" });
   };
@@ -168,8 +174,8 @@ export function BudgetGrid({ departmentId, year }: BudgetGridProps) {
 
               {/* Month columns */}
               {MONTHS.map((month) => (
-                <th key={month} className="p-3 font-display font-semibold text-sm text-center text-muted-foreground border-b border-r border-border/50 bg-card min-w-[110px]">
-                  {month}
+                <th key={month.value} className="p-3 font-display font-semibold text-sm text-center text-muted-foreground border-b border-r border-border/50 bg-card min-w-[110px]">
+                  {month.label}
                 </th>
               ))}
 
@@ -215,7 +221,6 @@ export function BudgetGrid({ departmentId, year }: BudgetGridProps) {
                   <td className="border-b border-r border-border/50 bg-secondary/10 group-hover:bg-secondary/20 p-2">
                     <MonthSelect
                       value={rowState.startMonth}
-                      max={rowState.endMonth}
                       onChange={(v) => updateRowState(category.id, { startMonth: v })}
                     />
                   </td>
@@ -224,24 +229,30 @@ export function BudgetGrid({ departmentId, year }: BudgetGridProps) {
                   <td className="border-b border-r border-border/60 bg-secondary/10 group-hover:bg-secondary/20 p-2">
                     <MonthSelect
                       value={rowState.endMonth}
-                      min={rowState.startMonth}
                       onChange={(v) => updateRowState(category.id, { endMonth: v })}
                     />
                   </td>
 
                   {/* Month cells */}
-                  {MONTHS.map((_, i) => {
-                    const monthIndex = i + 1;
-                    const key = `${category.id}-${monthIndex}`;
+                  {MONTHS.map((month) => {
+                    const monthVal = month.value;
+                    const key = `${category.id}-${monthVal}`;
                     const value = entryMap[key] || 0;
 
+                    // Determine if this month is within the selected FY range (handles wrap-around)
+                    const fyOrder = MONTHS.map((m) => m.value);
+                    const startIdx = fyOrder.indexOf(rowState.startMonth);
+                    const endIdx = fyOrder.indexOf(rowState.endMonth);
+                    const monthIdx = fyOrder.indexOf(monthVal);
                     const inRange =
-                      monthIndex >= rowState.startMonth && monthIndex <= rowState.endMonth;
+                      startIdx <= endIdx
+                        ? monthIdx >= startIdx && monthIdx <= endIdx
+                        : monthIdx >= startIdx || monthIdx <= endIdx;
                     const showHighlight = rowState.totalAmount !== "" && inRange;
 
                     return (
                       <td
-                        key={monthIndex}
+                        key={monthVal}
                         className={cn(
                           "relative border-b border-r border-border/50 p-0 transition-colors",
                           showHighlight ? "bg-primary/5" : "bg-card group-hover:bg-transparent"
@@ -249,7 +260,7 @@ export function BudgetGrid({ departmentId, year }: BudgetGridProps) {
                       >
                         <EditableCell
                           value={value}
-                          onSave={(newVal) => handleSave(category.id, monthIndex, newVal)}
+                          onSave={(newVal) => handleSave(category.id, monthVal, newVal)}
                           isSaving={isUpserting}
                         />
                       </td>

@@ -9,8 +9,10 @@ export default function Home() {
   const { data: departments, isLoading } = useDepartments();
   const [selectedDeptId, setSelectedDeptId] = useState<number | null>(null);
   
-  const currentYear = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  // For Indian FY April–March: FY starting April 2025 = "FY 2025-26"
+  const today = new Date();
+  const currentFyStart = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
+  const [selectedYear, setSelectedYear] = useState<number>(currentFyStart);
 
   // Auto-select first department when loaded if none selected
   useEffect(() => {
@@ -19,7 +21,8 @@ export default function Home() {
     }
   }, [departments, selectedDeptId]);
 
-  const years = [currentYear - 1, currentYear, currentYear + 1, currentYear + 2];
+  const years = [currentFyStart - 2, currentFyStart - 1, currentFyStart, currentFyStart + 1, currentFyStart + 2];
+  const fyLabel = (y: number) => `FY ${y}-${String(y + 1).slice(-2)}`;
 
   return (
     <Layout>
@@ -64,7 +67,7 @@ export default function Home() {
                   className="w-full appearance-none bg-background border-2 border-input rounded-xl pl-10 pr-10 py-2.5 text-sm font-medium focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all cursor-pointer"
                 >
                   {years.map(y => (
-                    <option key={y} value={y}>{y}</option>
+                    <option key={y} value={y}>{fyLabel(y)}</option>
                   ))}
                 </select>
                 <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-primary">
