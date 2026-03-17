@@ -21,10 +21,14 @@ import type {
   Category,
   CreateCategoryRequest,
   CreateDepartmentRequest,
+  CreateVendorRequest,
   Department,
   GetBudgetEntriesParams,
+  GetVendorEntriesParams,
   HealthStatus,
-  UpsertBudgetEntryRequest,
+  UpsertVendorEntryRequest,
+  Vendor,
+  VendorBudgetEntry,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -37,7 +41,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -603,7 +606,7 @@ export const useDeleteCategory = <
 };
 
 /**
- * @summary Get budget entries for a department and year
+ * @summary Get budget entries aggregated from vendor entries
  */
 export const getGetBudgetEntriesUrl = (params: GetBudgetEntriesParams) => {
   const normalizedParams = new URLSearchParams();
@@ -673,7 +676,7 @@ export type GetBudgetEntriesQueryResult = NonNullable<
 export type GetBudgetEntriesQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get budget entries for a department and year
+ * @summary Get budget entries aggregated from vendor entries
  */
 
 export function useGetBudgetEntries<
@@ -700,42 +703,115 @@ export function useGetBudgetEntries<
 }
 
 /**
- * @summary Create or update a budget entry
+ * @summary Get all vendors
  */
-export const getUpsertBudgetEntryUrl = () => {
-  return `/api/budget-entries/upsert`;
+export const getGetVendorsUrl = () => {
+  return `/api/vendors`;
 };
 
-export const upsertBudgetEntry = async (
-  upsertBudgetEntryRequest: UpsertBudgetEntryRequest,
-  options?: RequestInit,
-): Promise<BudgetEntry> => {
-  return customFetch<BudgetEntry>(getUpsertBudgetEntryUrl(), {
+export const getVendors = async (options?: RequestInit): Promise<Vendor[]> => {
+  return customFetch<Vendor[]>(getGetVendorsUrl(), {
     ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(upsertBudgetEntryRequest),
+    method: "GET",
   });
 };
 
-export const getUpsertBudgetEntryMutationOptions = <
+export const getGetVendorsQueryKey = () => {
+  return [`/api/vendors`] as const;
+};
+
+export const getGetVendorsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVendors>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVendors>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetVendorsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendors>>> = ({
+    signal,
+  }) => getVendors({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVendors>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetVendorsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVendors>>
+>;
+export type GetVendorsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get all vendors
+ */
+
+export function useGetVendors<
+  TData = Awaited<ReturnType<typeof getVendors>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVendors>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetVendorsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a vendor
+ */
+export const getCreateVendorUrl = () => {
+  return `/api/vendors`;
+};
+
+export const createVendor = async (
+  createVendorRequest: CreateVendorRequest,
+  options?: RequestInit,
+): Promise<Vendor> => {
+  return customFetch<Vendor>(getCreateVendorUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createVendorRequest),
+  });
+};
+
+export const getCreateVendorMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof upsertBudgetEntry>>,
+    Awaited<ReturnType<typeof createVendor>>,
     TError,
-    { data: BodyType<UpsertBudgetEntryRequest> },
+    { data: BodyType<CreateVendorRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof upsertBudgetEntry>>,
+  Awaited<ReturnType<typeof createVendor>>,
   TError,
-  { data: BodyType<UpsertBudgetEntryRequest> },
+  { data: BodyType<CreateVendorRequest> },
   TContext
 > => {
-  const mutationKey = ["upsertBudgetEntry"];
+  const mutationKey = ["createVendor"];
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
@@ -745,42 +821,309 @@ export const getUpsertBudgetEntryMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof upsertBudgetEntry>>,
-    { data: BodyType<UpsertBudgetEntryRequest> }
+    Awaited<ReturnType<typeof createVendor>>,
+    { data: BodyType<CreateVendorRequest> }
   > = (props) => {
     const { data } = props ?? {};
 
-    return upsertBudgetEntry(data, requestOptions);
+    return createVendor(data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type UpsertBudgetEntryMutationResult = NonNullable<
-  Awaited<ReturnType<typeof upsertBudgetEntry>>
+export type CreateVendorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createVendor>>
 >;
-export type UpsertBudgetEntryMutationBody = BodyType<UpsertBudgetEntryRequest>;
-export type UpsertBudgetEntryMutationError = ErrorType<unknown>;
+export type CreateVendorMutationBody = BodyType<CreateVendorRequest>;
+export type CreateVendorMutationError = ErrorType<unknown>;
 
 /**
- * @summary Create or update a budget entry
+ * @summary Create a vendor
  */
-export const useUpsertBudgetEntry = <
+export const useCreateVendor = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof upsertBudgetEntry>>,
+    Awaited<ReturnType<typeof createVendor>>,
     TError,
-    { data: BodyType<UpsertBudgetEntryRequest> },
+    { data: BodyType<CreateVendorRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
-  Awaited<ReturnType<typeof upsertBudgetEntry>>,
+  Awaited<ReturnType<typeof createVendor>>,
   TError,
-  { data: BodyType<UpsertBudgetEntryRequest> },
+  { data: BodyType<CreateVendorRequest> },
   TContext
 > => {
-  return useMutation(getUpsertBudgetEntryMutationOptions(options));
+  return useMutation(getCreateVendorMutationOptions(options));
+};
+
+/**
+ * @summary Delete a vendor
+ */
+export const getDeleteVendorUrl = (id: number) => {
+  return `/api/vendors/${id}`;
+};
+
+export const deleteVendor = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteVendorUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteVendorMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteVendor>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteVendor>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteVendor"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteVendor>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteVendor(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteVendorMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteVendor>>
+>;
+
+export type DeleteVendorMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a vendor
+ */
+export const useDeleteVendor = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteVendor>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteVendor>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteVendorMutationOptions(options));
+};
+
+/**
+ * @summary Get vendor budget entries for a department, category and year
+ */
+export const getGetVendorEntriesUrl = (params: GetVendorEntriesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/vendor-entries?${stringifiedParams}`
+    : `/api/vendor-entries`;
+};
+
+export const getVendorEntries = async (
+  params: GetVendorEntriesParams,
+  options?: RequestInit,
+): Promise<VendorBudgetEntry[]> => {
+  return customFetch<VendorBudgetEntry[]>(getGetVendorEntriesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetVendorEntriesQueryKey = (
+  params?: GetVendorEntriesParams,
+) => {
+  return [`/api/vendor-entries`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetVendorEntriesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVendorEntries>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetVendorEntriesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getVendorEntries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetVendorEntriesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getVendorEntries>>
+  > = ({ signal }) => getVendorEntries(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVendorEntries>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetVendorEntriesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVendorEntries>>
+>;
+export type GetVendorEntriesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get vendor budget entries for a department, category and year
+ */
+
+export function useGetVendorEntries<
+  TData = Awaited<ReturnType<typeof getVendorEntries>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetVendorEntriesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getVendorEntries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetVendorEntriesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create or update a vendor budget entry
+ */
+export const getUpsertVendorEntryUrl = () => {
+  return `/api/vendor-entries/upsert`;
+};
+
+export const upsertVendorEntry = async (
+  upsertVendorEntryRequest: UpsertVendorEntryRequest,
+  options?: RequestInit,
+): Promise<VendorBudgetEntry> => {
+  return customFetch<VendorBudgetEntry>(getUpsertVendorEntryUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(upsertVendorEntryRequest),
+  });
+};
+
+export const getUpsertVendorEntryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertVendorEntry>>,
+    TError,
+    { data: BodyType<UpsertVendorEntryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof upsertVendorEntry>>,
+  TError,
+  { data: BodyType<UpsertVendorEntryRequest> },
+  TContext
+> => {
+  const mutationKey = ["upsertVendorEntry"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof upsertVendorEntry>>,
+    { data: BodyType<UpsertVendorEntryRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return upsertVendorEntry(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpsertVendorEntryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof upsertVendorEntry>>
+>;
+export type UpsertVendorEntryMutationBody = BodyType<UpsertVendorEntryRequest>;
+export type UpsertVendorEntryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create or update a vendor budget entry
+ */
+export const useUpsertVendorEntry = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertVendorEntry>>,
+    TError,
+    { data: BodyType<UpsertVendorEntryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof upsertVendorEntry>>,
+  TError,
+  { data: BodyType<UpsertVendorEntryRequest> },
+  TContext
+> => {
+  return useMutation(getUpsertVendorEntryMutationOptions(options));
 };

@@ -1,9 +1,10 @@
 import { Router, type IRouter } from "express";
-import { db, budgetEntriesTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { db, vendorBudgetEntriesTable } from "@workspace/db";
+import { eq, and, sum } from "drizzle-orm";
 
 const router: IRouter = Router();
 
+// Returns budget entries aggregated from vendor entries (sum by category+month)
 router.get("/", async (req, res) => {
   const departmentId = parseInt(req.query.departmentId as string);
   const year = parseInt(req.query.year as string);
@@ -13,62 +14,31 @@ router.get("/", async (req, res) => {
     return;
   }
 
-  const entries = await db
-    .select()
-    .from(budgetEntriesTable)
+  const rows = await db
+    .select({
+      categoryId: vendorBudgetEntriesTable.categoryId,
+      month: vendorBudgetEntriesTable.month,
+      amount: sum(vendorBudgetEntriesTable.amount),
+    })
+    .from(vendorBudgetEntriesTable)
     .where(
       and(
-        eq(budgetEntriesTable.departmentId, departmentId),
-        eq(budgetEntriesTable.year, year)
+        eq(vendorBudgetEntriesTable.departmentId, departmentId),
+        eq(vendorBudgetEntriesTable.year, year)
       )
-    );
+    )
+    .groupBy(vendorBudgetEntriesTable.categoryId, vendorBudgetEntriesTable.month);
 
-  const formatted = entries.map((e) => ({
-    ...e,
-    amount: parseFloat(e.amount as string),
+  const formatted = rows.map((r, i) => ({
+    id: i + 1,
+    departmentId,
+    categoryId: r.categoryId,
+    year,
+    month: r.month,
+    amount: parseFloat(r.amount ?? "0"),
   }));
 
   res.json(formatted);
-});
-
-router.post("/upsert", async (req, res) => {
-  const { departmentId, categoryId, year, month, amount } = req.body;
-
-  if (!departmentId || !categoryId || !year || !month || amount === undefined) {
-    res.status(400).json({ error: "departmentId, categoryId, year, month, amount are required" });
-    return;
-  }
-
-  const existing = await db
-    .select()
-    .from(budgetEntriesTable)
-    .where(
-      and(
-        eq(budgetEntriesTable.departmentId, departmentId),
-        eq(budgetEntriesTable.categoryId, categoryId),
-        eq(budgetEntriesTable.year, year),
-        eq(budgetEntriesTable.month, month)
-      )
-    )
-    .limit(1);
-
-  let entry;
-  if (existing.length > 0) {
-    const [updated] = await db
-      .update(budgetEntriesTable)
-      .set({ amount: String(amount) })
-      .where(eq(budgetEntriesTable.id, existing[0].id))
-      .returning();
-    entry = updated;
-  } else {
-    const [inserted] = await db
-      .insert(budgetEntriesTable)
-      .values({ departmentId, categoryId, year, month, amount: String(amount) })
-      .returning();
-    entry = inserted;
-  }
-
-  res.json({ ...entry, amount: parseFloat(entry.amount as string) });
 });
 
 export default router;

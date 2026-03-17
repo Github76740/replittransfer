@@ -1,14 +1,17 @@
 import { useState, useEffect } from "react";
 import { Layout } from "@/components/Layout";
 import { BudgetGrid } from "@/components/BudgetGrid";
+import { VendorGrid } from "@/components/VendorGrid";
 import { useDepartments } from "@/hooks/use-departments";
 import { LassoSelect, Calendar, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { Category } from "@workspace/api-client-react";
 
 export default function Home() {
   const { data: departments, isLoading } = useDepartments();
   const [selectedDeptId, setSelectedDeptId] = useState<number | null>(null);
-  
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+
   // For Indian FY April–March: FY starting April 2025 = "FY 2025-26"
   const today = new Date();
   const currentFyStart = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
@@ -21,13 +24,18 @@ export default function Home() {
     }
   }, [departments, selectedDeptId]);
 
+  // Reset category drill-down when dept or year changes
+  useEffect(() => {
+    setSelectedCategory(null);
+  }, [selectedDeptId, selectedYear]);
+
   const years = [currentFyStart - 2, currentFyStart - 1, currentFyStart, currentFyStart + 1, currentFyStart + 2];
   const fyLabel = (y: number) => `FY ${y}-${String(y + 1).slice(-2)}`;
 
   return (
     <Layout>
       <div className="flex flex-col gap-6">
-        
+
         {/* Controls Header */}
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between bg-card p-4 rounded-2xl border border-border shadow-sm">
           <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
@@ -58,7 +66,7 @@ export default function Home() {
             </div>
 
             {/* Year Selector */}
-            <div className="flex flex-col gap-1.5 w-full sm:w-40">
+            <div className="flex flex-col gap-1.5 w-full sm:w-44">
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider ml-1">Fiscal Year</label>
               <div className="relative">
                 <select
@@ -86,12 +94,22 @@ export default function Home() {
           </Button>
         </div>
 
-        {/* The Main Grid */}
+        {/* Grid — switches between expense summary and vendor drill-down */}
         <div className="w-full">
-          <BudgetGrid 
-            departmentId={selectedDeptId!} 
-            year={selectedYear} 
-          />
+          {selectedCategory && selectedDeptId ? (
+            <VendorGrid
+              departmentId={selectedDeptId}
+              category={selectedCategory}
+              year={selectedYear}
+              onBack={() => setSelectedCategory(null)}
+            />
+          ) : (
+            <BudgetGrid
+              departmentId={selectedDeptId!}
+              year={selectedYear}
+              onCategoryClick={(cat) => setSelectedCategory(cat)}
+            />
+          )}
         </div>
 
       </div>

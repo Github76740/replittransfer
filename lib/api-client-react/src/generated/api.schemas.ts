@@ -40,7 +40,27 @@ export interface BudgetEntry {
   amount: number;
 }
 
-export interface UpsertBudgetEntryRequest {
+export interface Vendor {
+  id: number;
+  name: string;
+}
+
+export interface CreateVendorRequest {
+  name: string;
+}
+
+export interface VendorBudgetEntry {
+  id: number;
+  vendorId: number;
+  departmentId: number;
+  categoryId: number;
+  year: number;
+  month: number;
+  amount: number;
+}
+
+export interface UpsertVendorEntryRequest {
+  vendorId: number;
   departmentId: number;
   categoryId: number;
   year: number;
@@ -50,5 +70,11 @@ export interface UpsertBudgetEntryRequest {
 
 export type GetBudgetEntriesParams = {
   departmentId: number;
+  year: number;
+};
+
+export type GetVendorEntriesParams = {
+  departmentId: number;
+  categoryId: number;
   year: number;
 };

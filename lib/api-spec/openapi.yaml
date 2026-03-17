@@ -15,13 +15,16 @@ tags:
     description: Expense category operations
   - name: budget
     description: Budget entry operations
+  - name: vendors
+    description: Vendor operations
+  - name: vendorEntries
+    description: Vendor budget entry operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -128,7 +131,7 @@ paths:
     get:
       operationId: getBudgetEntries
       tags: [budget]
-      summary: Get budget entries for a department and year
+      summary: Get budget entries aggregated from vendor entries
       parameters:
         - name: departmentId
           in: query
@@ -142,7 +145,7 @@ paths:
             type: integer
       responses:
         "200":
-          description: Budget entries
+          description: Budget entries (aggregated from vendor entries)
           content:
             application/json:
               schema:
@@ -150,24 +153,102 @@ paths:
                 items:
                   $ref: "#/components/schemas/BudgetEntry"
 
-  /budget-entries/upsert:
+  /vendors:
+    get:
+      operationId: getVendors
+      tags: [vendors]
+      summary: Get all vendors
+      responses:
+        "200":
+          description: List of vendors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Vendor"
     post:
-      operationId: upsertBudgetEntry
-      tags: [budget]
-      summary: Create or update a budget entry
+      operationId: createVendor
+      tags: [vendors]
+      summary: Create a vendor
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UpsertBudgetEntryRequest"
+              $ref: "#/components/schemas/CreateVendorRequest"
       responses:
-        "200":
-          description: Upserted budget entry
+        "201":
+          description: Created vendor
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BudgetEntry"
+                $ref: "#/components/schemas/Vendor"
+
+  /vendors/{id}:
+    delete:
+      operationId: deleteVendor
+      tags: [vendors]
+      summary: Delete a vendor
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /vendor-entries:
+    get:
+      operationId: getVendorEntries
+      tags: [vendorEntries]
+      summary: Get vendor budget entries for a department, category and year
+      parameters:
+        - name: departmentId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: categoryId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: year
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Vendor budget entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VendorBudgetEntry"
+
+  /vendor-entries/upsert:
+    post:
+      operationId: upsertVendorEntry
+      tags: [vendorEntries]
+      summary: Create or update a vendor budget entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertVendorEntryRequest"
+      responses:
+        "200":
+          description: Upserted vendor budget entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorBudgetEntry"
 
 components:
   schemas:
@@ -252,9 +333,32 @@ components:
         - month
         - amount
 
-    UpsertBudgetEntryRequest:
+    Vendor:
       type: object
       properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required:
+        - id
+        - name
+
+    CreateVendorRequest:
+      type: object
+      properties:
+        name:
+          type: string
+      required:
+        - name
+
+    VendorBudgetEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        vendorId:
+          type: integer
         departmentId:
           type: integer
         categoryId:
@@ -266,6 +370,31 @@ components:
         amount:
           type: number
       required:
+        - id
+        - vendorId
+        - departmentId
+        - categoryId
+        - year
+        - month
+        - amount
+
+    UpsertVendorEntryRequest:
+      type: object
+      properties:
+        vendorId:
+          type: integer
+        departmentId:
+          type: integer
+        categoryId:
+          type: integer
+        year:
+          type: integer
+        month:
+          type: integer
+        amount:
+          type: number
+      required:
+        - vendorId
         - departmentId
         - categoryId
         - year

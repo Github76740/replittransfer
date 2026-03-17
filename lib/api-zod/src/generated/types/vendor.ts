@@ -6,10 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface UpsertBudgetEntryRequest {
-  departmentId: number;
-  categoryId: number;
-  year: number;
-  month: number;
-  amount: number;
+export interface Vendor {
+  id: number;
+  name: string;
 }

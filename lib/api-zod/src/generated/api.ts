@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -66,7 +65,7 @@ export const DeleteCategoryParams = zod.object({
 });
 
 /**
- * @summary Get budget entries for a department and year
+ * @summary Get budget entries aggregated from vendor entries
  */
 export const GetBudgetEntriesQueryParams = zod.object({
   departmentId: zod.coerce.number(),
@@ -84,9 +83,53 @@ export const GetBudgetEntriesResponseItem = zod.object({
 export const GetBudgetEntriesResponse = zod.array(GetBudgetEntriesResponseItem);
 
 /**
- * @summary Create or update a budget entry
+ * @summary Get all vendors
  */
-export const UpsertBudgetEntryBody = zod.object({
+export const GetVendorsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+});
+export const GetVendorsResponse = zod.array(GetVendorsResponseItem);
+
+/**
+ * @summary Create a vendor
+ */
+export const CreateVendorBody = zod.object({
+  name: zod.string(),
+});
+
+/**
+ * @summary Delete a vendor
+ */
+export const DeleteVendorParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Get vendor budget entries for a department, category and year
+ */
+export const GetVendorEntriesQueryParams = zod.object({
+  departmentId: zod.coerce.number(),
+  categoryId: zod.coerce.number(),
+  year: zod.coerce.number(),
+});
+
+export const GetVendorEntriesResponseItem = zod.object({
+  id: zod.number(),
+  vendorId: zod.number(),
+  departmentId: zod.number(),
+  categoryId: zod.number(),
+  year: zod.number(),
+  month: zod.number(),
+  amount: zod.number(),
+});
+export const GetVendorEntriesResponse = zod.array(GetVendorEntriesResponseItem);
+
+/**
+ * @summary Create or update a vendor budget entry
+ */
+export const UpsertVendorEntryBody = zod.object({
+  vendorId: zod.number(),
   departmentId: zod.number(),
   categoryId: zod.number(),
   year: zod.number(),
@@ -94,8 +137,9 @@ export const UpsertBudgetEntryBody = zod.object({
   amount: zod.number(),
 });
 
-export const UpsertBudgetEntryResponse = zod.object({
+export const UpsertVendorEntryResponse = zod.object({
   id: zod.number(),
+  vendorId: zod.number(),
   departmentId: zod.number(),
   categoryId: zod.number(),
   year: zod.number(),

@@ -1,16 +1,16 @@
-import { useMemo, useState, useRef } from "react";
+import { useMemo } from "react";
 import { useCategories } from "@/hooks/use-categories";
-import { useBudgetEntries, useUpsertBudgetEntry } from "@/hooks/use-budget";
-import { EditableCell } from "./EditableCell";
-import { formatCurrency, cn } from "@/lib/utils";
-import { Loader2, AlertCircle } from "lucide-react";
+import { useBudgetEntries } from "@/hooks/use-budget";
+import { formatCurrency } from "@/lib/utils";
+import { Loader2, AlertCircle, ChevronRight } from "lucide-react";
+import type { Category } from "@workspace/api-client-react";
 
 interface BudgetGridProps {
   departmentId: number;
   year: number;
+  onCategoryClick: (category: Category) => void;
 }
 
-// Financial year order: April (4) → March (3)
 const MONTHS: { label: string; value: number }[] = [
   { label: "Apr", value: 4 },
   { label: "May", value: 5 },
@@ -26,63 +26,25 @@ const MONTHS: { label: string; value: number }[] = [
   { label: "Mar", value: 3 },
 ];
 
-const MONTH_OPTIONS = MONTHS;
-
-interface RowDistributeState {
-  totalAmount: string;
-  startMonth: number;
-  endMonth: number;
-}
-
-function MonthSelect({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  return (
-    <select
-      value={value}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className="w-full bg-transparent text-xs font-mono text-foreground border border-border/60 rounded-md px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-primary/50 cursor-pointer"
-    >
-      {MONTH_OPTIONS.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-export function BudgetGrid({ departmentId, year }: BudgetGridProps) {
+export function BudgetGrid({ departmentId, year, onCategoryClick }: BudgetGridProps) {
   const { data: categories, isLoading: catsLoading } = useCategories();
   const { data: entries, isLoading: entriesLoading } = useBudgetEntries({ departmentId, year });
-  const { mutate: upsertEntry, isPending: isUpserting } = useUpsertBudgetEntry();
 
   const isLoading = catsLoading || entriesLoading;
 
-  // Per-row distribute state
-  const [distributeState, setDistributeState] = useState<Record<number, RowDistributeState>>({});
-  const totalInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
-
-  // Default: full financial year Apr (4) → Mar (3)
-  const getRowState = (categoryId: number): RowDistributeState =>
-    distributeState[categoryId] ?? { totalAmount: "", startMonth: 4, endMonth: 3 };
-
-  const updateRowState = (categoryId: number, patch: Partial<RowDistributeState>) => {
-    setDistributeState((prev) => ({
-      ...prev,
-      [categoryId]: { ...getRowState(categoryId), ...patch },
-    }));
-  };
-
   const { entryMap, monthlyTotals, categoryTotals, grandTotal } = useMemo(() => {
     const map: Record<string, number> = {};
-    const mTotals = Array(12).fill(0);
+    const mTotals: Record<number, number> = {};
     const cTotals: Record<number, number> = {};
     let gTotal = 0;
+
+    MONTHS.forEach((m) => { mTotals[m.value] = 0; });
 
     if (entries) {
       entries.forEach((entry) => {
         const key = `${entry.categoryId}-${entry.month}`;
         map[key] = entry.amount;
-        mTotals[entry.month - 1] += entry.amount;
+        mTotals[entry.month] = (mTotals[entry.month] || 0) + entry.amount;
         cTotals[entry.categoryId] = (cTotals[entry.categoryId] || 0) + entry.amount;
         gTotal += entry.amount;
       });
@@ -118,175 +80,73 @@ export function BudgetGrid({ departmentId, year }: BudgetGridProps) {
     );
   }
 
-  const handleSave = (categoryId: number, month: number, amount: number) => {
-    upsertEntry({ departmentId, categoryId, year, month, amount });
-  };
-
-  const handleDistribute = (categoryId: number) => {
-    const { totalAmount, startMonth, endMonth } = getRowState(categoryId);
-    const total = parseFloat(totalAmount);
-    if (isNaN(total) || total <= 0) return;
-
-    // Build ordered list of months in FY order (handles Apr→Mar wrap-around)
-    const fyOrder = MONTHS.map((m) => m.value);
-    const startIdx = fyOrder.indexOf(startMonth);
-    const endIdx = fyOrder.indexOf(endMonth);
-    const monthsInRange: number[] =
-      startIdx <= endIdx
-        ? fyOrder.slice(startIdx, endIdx + 1)
-        : [...fyOrder.slice(startIdx), ...fyOrder.slice(0, endIdx + 1)];
-
-    const numMonths = monthsInRange.length;
-    const perMonth = Math.round((total / numMonths) * 100) / 100;
-    const remainder = Math.round((total - perMonth * numMonths) * 100) / 100;
-
-    monthsInRange.forEach((m, i) => {
-      const amount = i === numMonths - 1 ? perMonth + remainder : perMonth;
-      upsertEntry({ departmentId, categoryId, year, month: m, amount });
-    });
-
-    updateRowState(categoryId, { totalAmount: "" });
-  };
-
   const sortedCategories = [...categories].sort((a, b) => a.sortOrder - b.sortOrder);
 
   return (
     <div className="bg-card border border-border/60 rounded-2xl shadow-xl shadow-black/[0.02] overflow-hidden flex flex-col">
-      <div className="overflow-x-auto spreadsheet-container">
+      <div className="px-4 py-2.5 border-b border-border/40 bg-muted/30 text-xs text-muted-foreground">
+        Click on an expense category to enter vendor-wise amounts
+      </div>
+      <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr>
-              {/* Category label */}
-              <th className="sticky left-0 z-30 bg-secondary/80 backdrop-blur-md p-4 font-display font-semibold text-sm text-foreground border-b border-r border-border shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)] w-[220px] min-w-[180px]">
+              <th className="sticky left-0 z-30 bg-secondary/80 backdrop-blur-md p-4 font-display font-semibold text-sm text-foreground border-b border-r border-border shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)] w-[250px] min-w-[220px]">
                 Expense Category
               </th>
-
-              {/* Distribute helper columns */}
-              <th className="p-3 font-display font-semibold text-xs text-center text-muted-foreground border-b border-r border-border/50 bg-secondary/30 min-w-[130px] whitespace-nowrap">
-                Total Amount
-              </th>
-              <th className="p-3 font-display font-semibold text-xs text-center text-muted-foreground border-b border-r border-border/50 bg-secondary/30 min-w-[90px] whitespace-nowrap">
-                Start Month
-              </th>
-              <th className="p-3 font-display font-semibold text-xs text-center text-muted-foreground border-b border-r border-border/60 bg-secondary/30 min-w-[90px] whitespace-nowrap">
-                End Month
-              </th>
-
-              {/* Month columns */}
               {MONTHS.map((month) => (
-                <th key={month.value} className="p-3 font-display font-semibold text-sm text-center text-muted-foreground border-b border-r border-border/50 bg-card min-w-[110px]">
+                <th key={month.value} className="p-3 font-display font-semibold text-sm text-center text-muted-foreground border-b border-r border-border/50 bg-card min-w-[120px]">
                   {month.label}
                 </th>
               ))}
-
-              {/* Annual total */}
-              <th className="sticky right-0 z-20 bg-secondary/50 backdrop-blur-md p-4 font-display font-bold text-sm text-right text-foreground border-b border-l border-border min-w-[140px]">
+              <th className="sticky right-0 z-20 bg-secondary/50 backdrop-blur-md p-4 font-display font-bold text-sm text-right text-foreground border-b border-l border-border min-w-[150px]">
                 Annual Total
               </th>
             </tr>
           </thead>
           <tbody>
-            {sortedCategories.map((category) => {
-              const rowState = getRowState(category.id);
+            {sortedCategories.map((category) => (
+              <tr
+                key={category.id}
+                className="group hover:bg-primary/[0.03] cursor-pointer transition-colors"
+                onClick={() => onCategoryClick(category)}
+              >
+                {/* Category name — clickable drill-down */}
+                <td className="sticky left-0 z-20 bg-card group-hover:bg-primary/[0.03] p-4 text-sm font-medium text-foreground border-b border-r border-border shadow-[2px_0_5px_-2px_rgba(0,0,0,0.02)]">
+                  <span className="flex items-center gap-2 group/cell">
+                    <span className="flex-1">{category.name}</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-primary transition-colors shrink-0" />
+                  </span>
+                </td>
 
-              return (
-                <tr key={category.id} className="group hover:bg-primary/[0.02] transition-colors">
-                  {/* Category name */}
-                  <td className="sticky left-0 z-20 bg-card group-hover:bg-primary/[0.02] p-4 text-sm font-medium text-foreground border-b border-r border-border shadow-[2px_0_5px_-2px_rgba(0,0,0,0.02)]">
-                    {category.name}
-                  </td>
+                {/* Month cells — read-only aggregate from vendor entries */}
+                {MONTHS.map((month) => {
+                  const key = `${category.id}-${month.value}`;
+                  const value = entryMap[key] || 0;
+                  return (
+                    <td key={month.value} className="border-b border-r border-border/50 p-3 bg-card group-hover:bg-primary/[0.03] text-right font-mono text-sm transition-colors">
+                      <span className={value === 0 ? "text-muted-foreground/30" : "text-foreground font-medium"}>
+                        {value === 0 ? "–" : formatCurrency(value)}
+                      </span>
+                    </td>
+                  );
+                })}
 
-                  {/* Total Amount input */}
-                  <td className="border-b border-r border-border/50 bg-secondary/10 group-hover:bg-secondary/20 p-2">
-                    <input
-                      ref={(el) => { totalInputRefs.current[category.id] = el; }}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="Enter total..."
-                      value={rowState.totalAmount}
-                      onChange={(e) => updateRowState(category.id, { totalAmount: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleDistribute(category.id);
-                        if (e.key === "Escape") updateRowState(category.id, { totalAmount: "" });
-                      }}
-                      onBlur={() => {
-                        if (rowState.totalAmount !== "") handleDistribute(category.id);
-                      }}
-                      className="w-full bg-transparent text-xs font-mono text-foreground placeholder:text-muted-foreground/50 border border-border/60 rounded-md px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/60 focus:border-primary/60"
-                    />
-                  </td>
-
-                  {/* Start Month */}
-                  <td className="border-b border-r border-border/50 bg-secondary/10 group-hover:bg-secondary/20 p-2">
-                    <MonthSelect
-                      value={rowState.startMonth}
-                      onChange={(v) => updateRowState(category.id, { startMonth: v })}
-                    />
-                  </td>
-
-                  {/* End Month */}
-                  <td className="border-b border-r border-border/60 bg-secondary/10 group-hover:bg-secondary/20 p-2">
-                    <MonthSelect
-                      value={rowState.endMonth}
-                      onChange={(v) => updateRowState(category.id, { endMonth: v })}
-                    />
-                  </td>
-
-                  {/* Month cells */}
-                  {MONTHS.map((month) => {
-                    const monthVal = month.value;
-                    const key = `${category.id}-${monthVal}`;
-                    const value = entryMap[key] || 0;
-
-                    // Determine if this month is within the selected FY range (handles wrap-around)
-                    const fyOrder = MONTHS.map((m) => m.value);
-                    const startIdx = fyOrder.indexOf(rowState.startMonth);
-                    const endIdx = fyOrder.indexOf(rowState.endMonth);
-                    const monthIdx = fyOrder.indexOf(monthVal);
-                    const inRange =
-                      startIdx <= endIdx
-                        ? monthIdx >= startIdx && monthIdx <= endIdx
-                        : monthIdx >= startIdx || monthIdx <= endIdx;
-                    const showHighlight = rowState.totalAmount !== "" && inRange;
-
-                    return (
-                      <td
-                        key={monthVal}
-                        className={cn(
-                          "relative border-b border-r border-border/50 p-0 transition-colors",
-                          showHighlight ? "bg-primary/5" : "bg-card group-hover:bg-transparent"
-                        )}
-                      >
-                        <EditableCell
-                          value={value}
-                          onSave={(newVal) => handleSave(category.id, monthVal, newVal)}
-                          isSaving={isUpserting}
-                        />
-                      </td>
-                    );
-                  })}
-
-                  {/* Annual Total */}
-                  <td className="sticky right-0 z-10 bg-card group-hover:bg-primary/[0.02] p-4 text-right font-mono font-semibold text-sm text-foreground border-b border-l border-border">
-                    {formatCurrency(categoryTotals[category.id] || 0)}
-                  </td>
-                </tr>
-              );
-            })}
+                {/* Annual total per category */}
+                <td className="sticky right-0 z-10 bg-card group-hover:bg-primary/[0.03] p-4 text-right font-mono font-semibold text-sm text-foreground border-b border-l border-border transition-colors">
+                  {formatCurrency(categoryTotals[category.id] || 0)}
+                </td>
+              </tr>
+            ))}
           </tbody>
           <tfoot className="sticky bottom-0 z-30 bg-secondary/80 backdrop-blur-md">
             <tr>
               <td className="sticky left-0 z-30 bg-secondary/80 backdrop-blur-md p-4 font-display font-bold text-sm text-foreground border-r border-border shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
                 Monthly Totals
               </td>
-              {/* Empty cells under helper columns */}
-              <td className="border-r border-border/50 bg-secondary/50" />
-              <td className="border-r border-border/50 bg-secondary/50" />
-              <td className="border-r border-border/60 bg-secondary/50" />
-              {monthlyTotals.map((total, i) => (
-                <td key={i} className="p-4 text-right font-mono font-semibold text-sm text-foreground border-r border-border/50">
-                  {formatCurrency(total)}
+              {MONTHS.map((month) => (
+                <td key={month.value} className="p-4 text-right font-mono font-semibold text-sm text-foreground border-r border-border/50">
+                  {formatCurrency(monthlyTotals[month.value] || 0)}
                 </td>
               ))}
               <td className="sticky right-0 z-30 bg-primary/10 backdrop-blur-md p-4 text-right font-mono font-bold text-base text-primary border-l border-border">
