@@ -69,4 +69,31 @@ router.post("/upsert", async (req, res) => {
   res.json({ ...entry, amount: parseFloat(entry.amount as string) });
 });
 
+router.delete("/clear", async (req, res) => {
+  const departmentId = parseInt(req.query.departmentId as string);
+  const categoryId = parseInt(req.query.categoryId as string);
+  const year = parseInt(req.query.year as string);
+  const vendorIdRaw = req.query.vendorId as string | undefined;
+  const vendorId = vendorIdRaw ? parseInt(vendorIdRaw) : undefined;
+
+  if (isNaN(departmentId) || isNaN(categoryId) || isNaN(year)) {
+    res.status(400).json({ error: "departmentId, categoryId and year are required" });
+    return;
+  }
+
+  const conditions = [
+    eq(vendorBudgetEntriesTable.departmentId, departmentId),
+    eq(vendorBudgetEntriesTable.categoryId, categoryId),
+    eq(vendorBudgetEntriesTable.year, year),
+  ];
+
+  if (vendorId !== undefined && !isNaN(vendorId)) {
+    conditions.push(eq(vendorBudgetEntriesTable.vendorId, vendorId));
+  }
+
+  await db.delete(vendorBudgetEntriesTable).where(and(...conditions));
+
+  res.status(204).end();
+});
+
 export default router;

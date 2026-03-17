@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { useCategories } from "@/hooks/use-categories";
 import { useBudgetEntries } from "@/hooks/use-budget";
+import { useClearVendorEntries } from "@/hooks/use-vendor-entries";
 import { formatCurrency } from "@/lib/utils";
-import { Loader2, AlertCircle, ChevronRight } from "lucide-react";
+import { Loader2, AlertCircle, ChevronRight, Eraser } from "lucide-react";
 import type { Category } from "@workspace/api-client-react";
 
 interface BudgetGridProps {
@@ -29,6 +30,7 @@ const MONTHS: { label: string; value: number }[] = [
 export function BudgetGrid({ departmentId, year, onCategoryClick }: BudgetGridProps) {
   const { data: categories, isLoading: catsLoading } = useCategories();
   const { data: entries, isLoading: entriesLoading } = useBudgetEntries({ departmentId, year });
+  const { mutate: clearEntries } = useClearVendorEntries();
 
   const isLoading = catsLoading || entriesLoading;
 
@@ -52,6 +54,11 @@ export function BudgetGrid({ departmentId, year, onCategoryClick }: BudgetGridPr
 
     return { entryMap: map, monthlyTotals: mTotals, categoryTotals: cTotals, grandTotal: gTotal };
   }, [entries]);
+
+  const handleClearCategory = (e: React.MouseEvent, categoryId: number) => {
+    e.stopPropagation();
+    clearEntries({ departmentId, categoryId, year });
+  };
 
   if (!departmentId) {
     return (
@@ -102,6 +109,7 @@ export function BudgetGrid({ departmentId, year, onCategoryClick }: BudgetGridPr
               <th className="sticky right-0 z-20 bg-secondary/50 backdrop-blur-md p-4 font-display font-bold text-sm text-right text-foreground border-b border-l border-border min-w-[150px]">
                 Annual Total
               </th>
+              <th className="bg-card border-b border-border/50 w-10" />
             </tr>
           </thead>
           <tbody>
@@ -113,7 +121,7 @@ export function BudgetGrid({ departmentId, year, onCategoryClick }: BudgetGridPr
               >
                 {/* Category name — clickable drill-down */}
                 <td className="sticky left-0 z-20 bg-card group-hover:bg-primary/[0.03] p-4 text-sm font-medium text-foreground border-b border-r border-border shadow-[2px_0_5px_-2px_rgba(0,0,0,0.02)]">
-                  <span className="flex items-center gap-2 group/cell">
+                  <span className="flex items-center gap-2">
                     <span className="flex-1">{category.name}</span>
                     <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-primary transition-colors shrink-0" />
                   </span>
@@ -136,6 +144,17 @@ export function BudgetGrid({ departmentId, year, onCategoryClick }: BudgetGridPr
                 <td className="sticky right-0 z-10 bg-card group-hover:bg-primary/[0.03] p-4 text-right font-mono font-semibold text-sm text-foreground border-b border-l border-border transition-colors">
                   {formatCurrency(categoryTotals[category.id] || 0)}
                 </td>
+
+                {/* Clear row */}
+                <td className="border-b border-border/30 p-2 text-center">
+                  <button
+                    onClick={(e) => handleClearCategory(e, category.id)}
+                    className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-amber-500/10 text-muted-foreground hover:text-amber-600"
+                    title="Clear all amounts for this category"
+                  >
+                    <Eraser className="w-3.5 h-3.5" />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -152,6 +171,7 @@ export function BudgetGrid({ departmentId, year, onCategoryClick }: BudgetGridPr
               <td className="sticky right-0 z-30 bg-primary/10 backdrop-blur-md p-4 text-right font-mono font-bold text-base text-primary border-l border-border">
                 {formatCurrency(grandTotal)}
               </td>
+              <td className="bg-secondary/80" />
             </tr>
           </tfoot>
         </table>

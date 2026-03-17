@@ -1,9 +1,9 @@
 import { useMemo, useState, useRef } from "react";
 import { useVendors, useCreateVendor, useDeleteVendor } from "@/hooks/use-vendors";
-import { useVendorEntries, useUpsertVendorEntry } from "@/hooks/use-vendor-entries";
+import { useVendorEntries, useUpsertVendorEntry, useClearVendorEntries } from "@/hooks/use-vendor-entries";
 import { EditableCell } from "./EditableCell";
 import { formatCurrency, cn } from "@/lib/utils";
-import { Loader2, ArrowLeft, PlusCircle, Trash2 } from "lucide-react";
+import { Loader2, ArrowLeft, PlusCircle, Trash2, Eraser } from "lucide-react";
 import type { Category } from "@workspace/api-client-react";
 
 interface VendorGridProps {
@@ -60,6 +60,7 @@ export function VendorGrid({ departmentId, category, year, onBack }: VendorGridP
   const { mutate: upsertEntry, isPending: isUpserting } = useUpsertVendorEntry();
   const { mutate: createVendor, isPending: isCreating } = useCreateVendor();
   const { mutate: deleteVendor } = useDeleteVendor();
+  const { mutate: clearEntries } = useClearVendorEntries();
 
   const [newVendorName, setNewVendorName] = useState("");
   const [distributeState, setDistributeState] = useState<Record<number, RowDistributeState>>({});
@@ -133,6 +134,10 @@ export function VendorGrid({ departmentId, category, year, onBack }: VendorGridP
     createVendor({ name }, { onSuccess: () => setNewVendorName("") });
   };
 
+  const handleClearVendor = (vendorId: number) => {
+    clearEntries({ departmentId, categoryId: category.id, year, vendorId });
+  };
+
   return (
     <div className="flex flex-col gap-4">
       {/* Header with back button */}
@@ -185,13 +190,13 @@ export function VendorGrid({ departmentId, category, year, onBack }: VendorGridP
                   <th className="sticky right-0 z-20 bg-secondary/50 backdrop-blur-md p-4 font-display font-bold text-sm text-right text-foreground border-b border-l border-border min-w-[140px]">
                     Annual Total
                   </th>
-                  <th className="bg-card border-b border-border/50 w-10" />
+                  <th className="bg-card border-b border-border/50 w-20" />
                 </tr>
               </thead>
               <tbody>
                 {!vendors || vendors.length === 0 ? (
                   <tr>
-                    <td colSpan={MONTHS.length + 5} className="py-12 text-center text-muted-foreground text-sm">
+                    <td colSpan={MONTHS.length + 6} className="py-12 text-center text-muted-foreground text-sm">
                       No vendors yet — add one below.
                     </td>
                   </tr>
@@ -278,15 +283,24 @@ export function VendorGrid({ departmentId, category, year, onBack }: VendorGridP
                           {formatCurrency(vendorTotals[vendor.id] || 0)}
                         </td>
 
-                        {/* Delete */}
-                        <td className="border-b border-border/30 p-2 text-center">
-                          <button
-                            onClick={() => deleteVendor(vendor.id)}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
-                            title="Remove vendor"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                        {/* Clear + Delete actions */}
+                        <td className="border-b border-border/30 p-2">
+                          <div className="flex items-center gap-1 justify-center">
+                            <button
+                              onClick={() => handleClearVendor(vendor.id)}
+                              className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-amber-500/10 text-muted-foreground hover:text-amber-600"
+                              title="Clear all amounts for this vendor"
+                            >
+                              <Eraser className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => deleteVendor(vendor.id)}
+                              className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
+                              title="Remove vendor"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
