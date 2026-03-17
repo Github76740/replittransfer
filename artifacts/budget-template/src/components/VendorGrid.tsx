@@ -103,8 +103,7 @@ export function VendorGrid({ departmentId, category, year, onBack }: VendorGridP
     upsertEntry({ vendorId, departmentId, categoryId: category.id, year, month, amount });
   };
 
-  const handleDistribute = (vendorId: number) => {
-    const { totalAmount, startMonth, endMonth } = getRowState(vendorId);
+  const distributeWith = (vendorId: number, totalAmount: string, startMonth: number, endMonth: number) => {
     const total = parseFloat(totalAmount);
     if (isNaN(total) || total <= 0) return;
 
@@ -124,7 +123,11 @@ export function VendorGrid({ departmentId, category, year, onBack }: VendorGridP
       const amount = i === numMonths - 1 ? perMonth + remainder : perMonth;
       upsertEntry({ vendorId, departmentId, categoryId: category.id, year, month: m, amount });
     });
+  };
 
+  const handleDistribute = (vendorId: number) => {
+    const { totalAmount, startMonth, endMonth } = getRowState(vendorId);
+    distributeWith(vendorId, totalAmount, startMonth, endMonth);
     updateRowState(vendorId, { totalAmount: "" });
   };
 
@@ -234,7 +237,12 @@ export function VendorGrid({ departmentId, category, year, onBack }: VendorGridP
                         <td className="border-b border-r border-border/50 bg-secondary/10 group-hover:bg-secondary/20 p-2">
                           <MonthSelect
                             value={rowState.startMonth}
-                            onChange={(v) => updateRowState(vendor.id, { startMonth: v })}
+                            onChange={(v) => {
+                              updateRowState(vendor.id, { startMonth: v });
+                              if (rowState.totalAmount !== "") {
+                                distributeWith(vendor.id, rowState.totalAmount, v, rowState.endMonth);
+                              }
+                            }}
                           />
                         </td>
 
@@ -242,7 +250,12 @@ export function VendorGrid({ departmentId, category, year, onBack }: VendorGridP
                         <td className="border-b border-r border-border/60 bg-secondary/10 group-hover:bg-secondary/20 p-2">
                           <MonthSelect
                             value={rowState.endMonth}
-                            onChange={(v) => updateRowState(vendor.id, { endMonth: v })}
+                            onChange={(v) => {
+                              updateRowState(vendor.id, { endMonth: v });
+                              if (rowState.totalAmount !== "") {
+                                distributeWith(vendor.id, rowState.totalAmount, rowState.startMonth, v);
+                              }
+                            }}
                           />
                         </td>
 
